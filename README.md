@@ -1177,6 +1177,12 @@ immediately. See the
 for details.
 
 Both Renovate and Dependabot exempt security updates from cooldowns, so critical CVE fixes still get PRs immediately.
+With Renovate, pnpm's own cooldown still applies when the PR updates the lockfile, so a fix younger than that cooldown
+fails with an artifact update problem. To let it through, add the fixed version (`pkg@1.2.3`) to
+`minimumReleaseAgeExclude` and remove it after merging. Renovate adds the entry for you if you set
+[`toolSettings.pnpmMinimumReleaseAgeExcludeSecurityUpdates`](https://docs.renovatebot.com/configuration-options/#toolsettingspnpmminimumreleaseageexcludesecurityupdates)
+to `true` (on by default from Renovate 42.89 until 45), but only when `pnpm-workspace.yaml` sets `minimumReleaseAge`
+explicitly, not for pnpm 11's built-in one-day default.
 
 ## Security scanners and PR checks
 
@@ -1419,8 +1425,8 @@ permanently weakens your cooldown protection for that package. For tools with pe
 exemption, install the fix, then remove it. For tools without per-package support (pip, npm < 11.17), temporarily override
 the cooldown for the entire install command and pin the version you need.
 Both [Renovate](https://docs.renovatebot.com/) and [Dependabot](https://docs.github.com/en/code-security/dependabot)
-exempt security updates from cooldowns by default, so CVE fix PRs still arrive immediately regardless of your cooldown
-configuration.
+exempt security updates from their own cooldowns by default, so CVE fix PRs still arrive immediately. With Renovate,
+pnpm's own cooldown can still block the PR's lockfile update (see [Dependency update bots](#dependency-update-bots)).
 
 ## FAQ
 
@@ -1451,8 +1457,8 @@ but relies on the work of security vendors and researchers to catch malicious pa
 
 Cooldowns are one part of a secure supply chain, not the whole thing. The other part is active vulnerability
 scanning and dependency update bots. Both [Dependabot](https://docs.github.com/en/code-security/dependabot) and
-[Renovate](https://docs.renovatebot.com/) exempt security updates from cooldowns automatically, so PRs for critical
-CVE fixes still arrive immediately.
+[Renovate](https://docs.renovatebot.com/) exempt security updates from their own cooldowns automatically, so PRs for
+critical CVE fixes still arrive immediately.
 
 Native package-manager cooldowns can't tell a security fix from any other new release, they only filter by age.
 A CVE fix published inside the cooldown window is held back too. You can override behavior manually: exempt the
