@@ -28,7 +28,7 @@ jobs:
 
       # Pin Node/npm on every runner (npm 11+ avoids `check` WARN for min-release-age).
       # Linux smoke runs in Docker (isolated); macOS smoke uses host PATH, so this matters there.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
