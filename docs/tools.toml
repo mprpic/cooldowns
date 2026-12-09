@@ -267,6 +267,15 @@ since = "0.38.0"
 unit = "duration"
 three_days = '"3 days"'
 
+[[tool]]
+name = "Versions Maven Plugin"
+ecosystem = "jvm"
+anchor = "versions-maven-plugin"
+support = "native"
+since = "2.25.0"
+unit = "days"
+three_days = "3"
+
 # --- PHP ---
 
 [[tool]]
@@ -349,7 +358,7 @@ name = "Maven / Gradle"
 ecosystem = "other"
 anchor = "other-ecosystems"
 support = "none"
-note = "Scala Steward can cover Maven projects"
+note = "Versions Maven Plugin and Scala Steward can cover Maven projects"
 
 # --- Sidebar groups for sections that are not tools ---
 #

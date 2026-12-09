@@ -867,6 +867,37 @@ themselves be compromised. See the
 [Scala Steward repo-specific configuration docs](https://github.com/scala-steward-org/scala-steward/blob/main/docs/repo-specific-configuration.md)
 for more information.
 
+### Versions Maven Plugin
+
+The [Versions Maven Plugin](https://github.com/mojohaus/versions) updates dependency versions in a Maven project's
+`pom.xml`. Since version 2.25.0, its `minimumReleaseAge` parameter (in days) skips releases younger than that in goals
+such as `display-dependency-updates` and `use-latest-releases`. Use 2.25.3 or later: earlier releases could hold back
+old versions on Windows.
+
+```bash
+mvn versions:use-latest-releases -Dversions.minimumReleaseAge=3
+```
+
+To apply it to every run in a project, set it as a property in `pom.xml` (`-Dversions.minimumReleaseAge=0` still
+overrides it for a single run):
+
+```xml
+<properties>
+  <versions.minimumReleaseAge>3</versions.minimumReleaseAge>
+</properties>
+```
+
+To exempt trusted artifacts, list `groupId:artifactId` patterns in `minimumReleaseAgeExcludes` (`*` matches any
+characters, and a bare `groupId` matches the whole group), for example
+`-Dversions.minimumReleaseAgeExcludes='com.example:*,org.codehaus.mojo'`.
+
+A release's age comes from the `Last-Modified` time of its POM in the repository. If no date can be found, the plugin
+logs a warning and offers the version anyway. If the repository sends no `Last-Modified` header, the plugin uses the
+download time instead, which can hold versions back longer. The cooldown only covers versions the plugin writes to
+`pom.xml`, not transitive dependencies or version ranges that Maven resolves at build time. See the
+[minimum release age example](https://www.mojohaus.org/versions/versions-maven-plugin/examples/minimum-release-age.html)
+for more information.
+
 ## PHP Ecosystem
 
 ### Composer
@@ -1100,9 +1131,10 @@ native cooldowns either, and no open request exists requesting this feature as o
 locking your dependencies to exact versions, and configuring cooldowns in Dependabot or Renovate for automated updates
 (see below).
 
-Maven/Gradle (Java) don't have native cooldowns either, but the third-party [Scala Steward](#scala-jvm-ecosystem) bot
-described above can apply cooldowns to Maven projects (though it's not heavily used outside of Scala; note that
-Scala Steward does not officially support Gradle).
+Maven/Gradle (Java) don't have native cooldowns either. For Maven, the [Versions Maven Plugin](#versions-maven-plugin)
+can skip recent releases when it updates `pom.xml`, and the third-party [Scala Steward](#scala-jvm-ecosystem) bot
+described above can apply cooldowns to Maven projects (though it's not heavily used outside of Scala; note that Scala
+Steward does not officially support Gradle).
 
 For all of these, the [security scanners](#security-scanners-and-pr-checks) and
 [registry-level proxies](#registry-level-proxies) described below can enforce a cooldown externally.
@@ -1177,6 +1209,12 @@ immediately. See the
 for details.
 
 Both Renovate and Dependabot exempt security updates from cooldowns, so critical CVE fixes still get PRs immediately.
+With Renovate, pnpm's own cooldown still applies when the PR updates the lockfile, so a fix younger than that cooldown
+fails with an artifact update problem. To let it through, add the fixed version (`pkg@1.2.3`) to
+`minimumReleaseAgeExclude` and remove it after merging. Renovate adds the entry for you if you set
+[`toolSettings.pnpmMinimumReleaseAgeExcludeSecurityUpdates`](https://docs.renovatebot.com/configuration-options/#toolsettingspnpmminimumreleaseageexcludesecurityupdates)
+to `true` (on by default from Renovate 42.89 until 45), but only when `pnpm-workspace.yaml` sets `minimumReleaseAge`
+explicitly, not for pnpm 11's built-in one-day default.
 
 ## Security scanners and PR checks
 
@@ -1373,6 +1411,7 @@ RUN cooldowns.sh check
 | Bundler         | Relative durations (4.0.13+)               | `bundle config set cooldown 3` / `--cooldown 3`                   |
 | Hex             | Relative durations (2.5.0+)                | `mix hex.config cooldown 3d` / `HEX_COOLDOWN="3d"`                |
 | Scala Steward   | Relative durations (0.38.0+)               | `updates.cooldown.minimumAge = "3 days"` in `.scala-steward.conf` |
+| Versions Maven Plugin | Relative durations (2.25.0+)         | `-Dversions.minimumReleaseAge=3` / property in `pom.xml`          |
 | Composer        | Relative durations (2.11.0+)               | `policy.cooldown.period = "3 days"` in `composer.json`            |
 | NuGet           | Relative durations (8.0+)                  | `minPublishAgeHours="72"` per source in `nuget.config`            |
 | GitHub Actions  | Third-party only (1-day default)           | `npx actions-up --min-age 3` via `actions-up`                     |
@@ -1380,7 +1419,7 @@ RUN cooldowns.sh check
 | VS Code         | Update delay only (1.125+)                 | `"extensions.autoUpdateDelay": 72` in `settings.json`             |
 | Cursor          | Install and update delay                   | `"extensions.installCooldownHours": 72` in `settings.json`        |
 | Go              | Not available                              | Dependabot/Renovate only                                          |
-| Maven/Gradle    | Not available                              | Dependabot/Renovate only                                          |
+| Maven/Gradle    | Not available                              | Dependabot/Renovate; Versions Maven Plugin (Maven only)           |
 
 ## Bypassing cooldowns
 
@@ -1409,6 +1448,7 @@ disable the cooldown for a single run. The table below summarizes the bypass mec
 | Bundler         | Per-run only       | `--cooldown 0` disables for entire run; per-source in `Gemfile`                                     |
 | Hex             | Per-repo only      | `cooldown_exclude_repos` exempts entire repositories; `HEX_COOLDOWN=0` disables for run             |
 | Scala Steward   | Yes                | `dependencyOverrides` with per-dependency `cooldown.minimumAge`                                     |
+| Versions Maven Plugin | Yes          | `minimumReleaseAgeExcludes` patterns; `-Dversions.minimumReleaseAge=0` disables for run             |
 | Composer        | Yes                | `policy.cooldown.ignore` list (supports wildcards); `--no-cooldown` disables for run                |
 | NuGet           | Yes                | `minPublishAgeExceptions` patterns (ID or `Prefix.*`); `--version` on `dotnet package add`          |
 | actions-up      | Yes (1.21.0+)      | `--min-age-exclude` regex pattern (e.g. `"^my-org/"`); `--min-age 0` disables for run               |
@@ -1419,8 +1459,8 @@ permanently weakens your cooldown protection for that package. For tools with pe
 exemption, install the fix, then remove it. For tools without per-package support (pip, npm < 11.17), temporarily override
 the cooldown for the entire install command and pin the version you need.
 Both [Renovate](https://docs.renovatebot.com/) and [Dependabot](https://docs.github.com/en/code-security/dependabot)
-exempt security updates from cooldowns by default, so CVE fix PRs still arrive immediately regardless of your cooldown
-configuration.
+exempt security updates from their own cooldowns by default, so CVE fix PRs still arrive immediately. With Renovate,
+pnpm's own cooldown can still block the PR's lockfile update (see [Dependency update bots](#dependency-update-bots)).
 
 ## FAQ
 
@@ -1451,8 +1491,8 @@ but relies on the work of security vendors and researchers to catch malicious pa
 
 Cooldowns are one part of a secure supply chain, not the whole thing. The other part is active vulnerability
 scanning and dependency update bots. Both [Dependabot](https://docs.github.com/en/code-security/dependabot) and
-[Renovate](https://docs.renovatebot.com/) exempt security updates from cooldowns automatically, so PRs for critical
-CVE fixes still arrive immediately.
+[Renovate](https://docs.renovatebot.com/) exempt security updates from their own cooldowns automatically, so PRs for
+critical CVE fixes still arrive immediately.
 
 Native package-manager cooldowns can't tell a security fix from any other new release, they only filter by age.
 A CVE fix published inside the cooldown window is held back too. You can override behavior manually: exempt the
@@ -1491,6 +1531,7 @@ with zero ongoing effort after initial setup. Pick a number, configure it, and s
 <details markdown>
 <summary>Show all entries</summary>
 
+- **2026-12-08**: Added Versions Maven Plugin (Maven) cooldown documentation.
 - **2026-11-16**: Added NuGet (.NET) cooldown documentation.
 - **2026-11-12**: Documented Cargo's native `global-min-publish-age` setting (Rust 1.100).
 - **2026-11-04**: Added Composer (PHP) cooldown documentation.
