@@ -27,7 +27,7 @@ if [[ ! -f "$bunfig" ]]; then
 fi
 
 configured_tools=()
-for t in pip uv poetry npm pnpm yarn bun deno cargo bundler nuget; do
+for t in pip uv poetry pdm npm pnpm yarn bun deno cargo bundler nuget; do
   set_out=$(cooldowns.sh set "$t" 7d)
   echo "$set_out"
   if ! echo "$set_out" | grep -q "skipping" || echo "$set_out" | grep -q "already"; then
