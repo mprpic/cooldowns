@@ -13,6 +13,7 @@
 #   cooldowns.sh check
 #
 # Changelog:
+#   2026-12-21  Fixed 'set pnpm' failing on pnpm 11 when pnpm's global bin directory is not in PATH
 #   2026-11-16  Added nuget support (minPublishAgeHours on the nuget.org source, .NET SDK >= 11.0.100)
 #   2026-11-12  Cargo >= 1.100: no longer require cargo-cooldown; detect global-min-publish-age in ~/.cargo/config.toml; warn when cargo's cooldown is "0"
 #   2026-09-29  Fixed npm check reporting an unset min-release-age ("null") as configured
@@ -35,7 +36,7 @@
 #   poetry solver.min-release-age via poetry config (writes to poetry's config.toml)
 #   pdm    strategy.exclude-newer via pdm config (writes to pdm's global config.toml)
 #   npm    min-release-age in ~/.npmrc
-#   pnpm   minimum-release-age via pnpm config set --global (writes to pnpm's global rc)
+#   pnpm   minimum-release-age via pnpm config set --location=global (writes to pnpm's global config.yaml, or rc on v10)
 #   yarn   YARN_NPM_MINIMAL_AGE_GATE export in /etc/profile.d/cooldowns.sh (or ~/.zshrc / ~/.bashrc)
 #   bun    minimumReleaseAge in ~/.bunfig.toml (or $XDG_CONFIG_HOME/.bunfig.toml)
 #   deno   Aliases in /etc/profile.d/cooldowns.sh (or ~/.zshrc / ~/.bashrc)
@@ -465,7 +466,8 @@ set_pnpm() {
         return
     fi
 
-    pnpm config set minimum-release-age "$duration" --global
+    # Not --global: with it, pnpm 11 fails if its global bin directory is not in PATH
+    pnpm config set --location=global minimum-release-age "$duration"
     local globalconfig
     globalconfig=$(pnpm config get globalconfig 2>/dev/null || true)
     [[ -z "$globalconfig" || "$globalconfig" == "undefined" ]] && globalconfig="pnpm global config"
@@ -1275,7 +1277,7 @@ where configs are written (all user-wide; project-level configs are not modified
   poetry poetry config      ~/.config/pypoetry/config.toml (requires >= 2.4.0)
   pdm    pdm config         ~/.config/pdm/config.toml (requires >= 2.27.0)
   npm    .npmrc key         ~/.npmrc
-  pnpm   .npmrc key         ~/.npmrc
+  pnpm   pnpm config        ~/.config/pnpm/config.yaml (v10: ~/.config/pnpm/rc)
   yarn   env var export     /etc/profile.d/cooldowns.sh (or ~/.zshrc / ~/.bashrc)
   bun    bunfig.toml key    ~/.bunfig.toml
   deno   shell aliases      /etc/profile.d/cooldowns.sh (or ~/.zshrc / ~/.bashrc)
@@ -1286,6 +1288,8 @@ where configs are written (all user-wide; project-level configs are not modified
   nuget  NuGet.Config attr  ~/.nuget/NuGet/NuGet.Config (requires .NET SDK >= 11.0.100)
 
   Fallback chooses ~/.zshrc or ~/.bashrc based on $SHELL.
+  On macOS, poetry and pdm use ~/Library/Application Support/<tool>/, and pnpm uses
+  ~/Library/Preferences/pnpm/.
 
 examples:
   cooldowns.sh set pip 3d

@@ -26,20 +26,8 @@ if [[ ! -f "$bunfig" ]]; then
   verify_bunfig_mode_preserved=true
 fi
 
-# pnpm checks that its global bin directory is in PATH before accepting config
-# commands. With an isolated HOME the directory doesn't exist yet; create it
-# and add it so pnpm doesn't abort with "global bin directory ... is not in PATH".
-if command -v pnpm &>/dev/null; then
-    case "$(uname -s)" in
-        Darwin) _pnpm_bin="${HOME}/Library/pnpm/bin" ;;
-        *)      _pnpm_bin="${HOME}/.local/share/pnpm/bin" ;;
-    esac
-    mkdir -p "$_pnpm_bin"
-    export PATH="$_pnpm_bin:$PATH"
-fi
-
 configured_tools=()
-for t in pip uv poetry npm pnpm yarn bun deno cargo bundler nuget; do
+for t in pip uv poetry pdm npm pnpm yarn bun deno cargo bundler nuget; do
   set_out=$(cooldowns.sh set "$t" 7d)
   echo "$set_out"
   if ! echo "$set_out" | grep -q "skipping" || echo "$set_out" | grep -q "already"; then

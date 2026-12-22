@@ -276,7 +276,8 @@ Or use the following environment variable:
 export POETRY_SOLVER_MIN_RELEASE_AGE=3
 ```
 
-You can also set the following in your project's `pyproject.toml` or in `~/.config/pypoetry/config.toml`:
+To set it for a single project, add the following to a `poetry.toml` file next to your `pyproject.toml` (the setting
+does not work in `pyproject.toml` itself):
 
 ```toml
 [solver]
@@ -525,12 +526,17 @@ minimumReleaseAgeExclude:
 - react
 ```
 
-A couple of related settings are worth knowing about. Since pnpm 12.3.0, an explicitly configured
-`minimumReleaseAge` is strict by default: when no version of a dependency satisfies the cooldown, the install fails
-instead of silently falling back to an older version. And `minimumReleaseAgeIgnoreMissingTime` (default `true`) makes
-pnpm fail open for registries that don't return publish times. See the
-[pnpm documentation](https://pnpm.io/settings/dependency-resolution#minimumreleaseage) for these and other related
-settings.
+Two related settings are worth knowing about:
+
+- `minimumReleaseAgeStrict` controls what happens when no version in the requested range is old enough. When `true`, the
+  install fails. When `false`, pnpm installs a version that is too new. The default is `true` if you set
+  `minimumReleaseAge` yourself, and `false` if you rely on the built-in one-day cooldown. In pnpm 11.0.0 to 11.0.3 and
+  12.0.0 to 12.2.x, the default is always `false`, so set it to `true` yourself.
+- `minimumReleaseAgeIgnoreMissingTime` (default `true`) makes pnpm fail open for registries that don't return publish
+  times.
+
+See the [pnpm documentation](https://pnpm.io/settings/dependency-resolution#minimumreleaseage) for these and other
+related settings.
 
 #### pnpm v10
 
@@ -1209,12 +1215,20 @@ immediately. See the
 for details.
 
 Both Renovate and Dependabot exempt security updates from cooldowns, so critical CVE fixes still get PRs immediately.
-With Renovate, pnpm's own cooldown still applies when the PR updates the lockfile, so a fix younger than that cooldown
-fails with an artifact update problem. To let it through, add the fixed version (`pkg@1.2.3`) to
-`minimumReleaseAgeExclude` and remove it after merging. Renovate adds the entry for you if you set
-[`toolSettings.pnpmMinimumReleaseAgeExcludeSecurityUpdates`](https://docs.renovatebot.com/configuration-options/#toolsettingspnpmminimumreleaseageexcludesecurityupdates)
-to `true` (on by default from Renovate 42.89 until 45), but only when `pnpm-workspace.yaml` sets `minimumReleaseAge`
-explicitly, not for pnpm 11's built-in one-day default.
+With Renovate, your package manager's own cooldown still applies when the PR updates the lockfile, and can block a fix
+that is younger than that cooldown. For pnpm, npm, and Cargo, you can let security fixes through by setting
+[`toolSettings.minimumReleaseAgeExcludeSecurityUpdates`](https://docs.renovatebot.com/configuration-options/#toolsettingsminimumreleaseageexcludesecurityupdates)
+to `true` in your Renovate config (it is off by default). Before Renovate 45.38.0, this option was named
+`toolSettings.pnpmMinimumReleaseAgeExcludeSecurityUpdates` and only covered pnpm. What it does depends on the tool:
+
+- **pnpm**: adds the fixed version to `minimumReleaseAgeExclude` if `pnpm-workspace.yaml` sets `minimumReleaseAge`.
+  Without that setting, pnpm's built-in one-day cooldown isn't strict, so it doesn't block the fix.
+- **npm** (11.17+): exempts the package during the lockfile update if the project's `.npmrc` sets `min-release-age`. The
+  exemption covers every version, so if `package.json` uses a range, npm installs the newest version in that range.
+- **Cargo**: turns off the age check for the whole `cargo update` command, so new dependencies that the fix pulls in
+  are not checked either.
+
+For other tools, such as Yarn, add a temporary exemption yourself (see [Bypassing cooldowns](#bypassing-cooldowns)).
 
 ## Security scanners and PR checks
 
@@ -1333,7 +1347,7 @@ location depends on the tool:
 | poetry  | `poetry config` setting                             | `~/.config/pypoetry/config.toml`               |
 | pdm     | `pdm config` setting (requires PDM >= 2.27.0)       | `~/.config/pdm/config.toml`                    |
 | npm     | `.npmrc` key                                        | `~/.npmrc`                                     |
-| pnpm    | `.npmrc` key                                        | `~/.npmrc`                                     |
+| pnpm    | `pnpm config set --location=global` setting         | `~/.config/pnpm/config.yaml` (v10: `rc`)       |
 | yarn    | Env var export                                      | `/etc/profile.d/cooldowns.sh` (or `~/.bashrc`) |
 | bun     | `bunfig.toml` key                                   | `~/.bunfig.toml` (or `$XDG_CONFIG_HOME/`)      |
 | deno    | Shell aliases                                       | `/etc/profile.d/cooldowns.sh` (or `~/.bashrc`) |
@@ -1342,12 +1356,17 @@ location depends on the tool:
 | nuget   | `nuget.org` source attribute (.NET SDK >= 11.0.100) | `~/.nuget/NuGet/NuGet.Config`                  |
 
 Tools that use profile scripts write to `/etc/profile.d/cooldowns.sh` if the directory exists and is writable,
-otherwise they fall back to `~/.bashrc`.
+otherwise they fall back to `~/.bashrc`. On macOS, the config directories are
+`~/Library/Application Support/pypoetry/` for poetry, `~/Library/Application Support/pdm/` for PDM, and
+`~/Library/Preferences/pnpm/` for pnpm.
 
 Tools that only support project-level configuration are not covered by this script. This includes pipenv
-(`cool-down-period` in the Pipfile), pixi (`exclude-newer` in `pixi.toml`), mise (`minimum_release_age` in
-`mise.toml`), and Scala Steward (`updates.cooldown.minimumAge` in `.scala-steward.conf`). For pipenv specifically, the `PIP_UPLOADED_PRIOR_TO`
-environment variable set by `cooldowns.sh set pip` is inherited by pipenv since it uses pip under the hood.
+(`cool-down-period` in the Pipfile), pixi (`exclude-newer` in `pixi.toml`), and Scala Steward
+(`updates.cooldown.minimumAge` in `.scala-steward.conf`). The script doesn't cover mise either, but you can set
+`minimum_release_age` user-wide yourself, under `[settings]` in `~/.config/mise/config.toml`.
+
+For pipenv specifically, the `PIP_UPLOADED_PRIOR_TO` environment variable set by `cooldowns.sh set pip` is inherited by
+pipenv since it uses pip under the hood.
 
 ### Checking cooldowns
 
@@ -1396,7 +1415,7 @@ RUN cooldowns.sh check
 | uv              | Relative durations                         | `exclude-newer = "3 days"` in `uv.toml` / `pyproject.toml`        |
 | pipenv          | Relative durations (2026.6.2+)             | `cool-down-period = "3d"` in `Pipfile`                            |
 | pipx            | Relative durations (1.16.0+)               | `PIPX_COOLDOWN=3` / `--cooldown 3`                                |
-| poetry          | Relative durations                         | `solver.min-release-age=3` in `pyproject.toml`                    |
+| poetry          | Relative durations                         | `solver.min-release-age=3` in `poetry.toml`                       |
 | PDM             | Relative durations (2.26.9+)               | `exclude-newer = "3d"` in `pyproject.toml`                        |
 | pixi            | Relative durations (0.67.0+)               | `exclude-newer = "3d"` in `pixi.toml`                             |
 | conda           | Relative durations (26.9.0+, classic solver) | `exclude_newer: 3d` in `.condarc`                               |
@@ -1460,7 +1479,8 @@ exemption, install the fix, then remove it. For tools without per-package suppor
 the cooldown for the entire install command and pin the version you need.
 Both [Renovate](https://docs.renovatebot.com/) and [Dependabot](https://docs.github.com/en/code-security/dependabot)
 exempt security updates from their own cooldowns by default, so CVE fix PRs still arrive immediately. With Renovate,
-pnpm's own cooldown can still block the PR's lockfile update (see [Dependency update bots](#dependency-update-bots)).
+your package manager's own cooldown can still block the PR's lockfile update (see
+[Dependency update bots](#dependency-update-bots)).
 
 ## FAQ
 
