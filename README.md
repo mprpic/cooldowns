@@ -1347,7 +1347,7 @@ location depends on the tool:
 | poetry  | `poetry config` setting                             | `~/.config/pypoetry/config.toml`               |
 | pdm     | `pdm config` setting (requires PDM >= 2.27.0)       | `~/.config/pdm/config.toml`                    |
 | npm     | `.npmrc` key                                        | `~/.npmrc`                                     |
-| pnpm    | `pnpm config set --global` setting                  | `~/.config/pnpm/config.yaml` (v10: `rc`)       |
+| pnpm    | `pnpm config set --location=global` setting         | `~/.config/pnpm/config.yaml` (v10: `rc`)       |
 | yarn    | Env var export                                      | `/etc/profile.d/cooldowns.sh` (or `~/.bashrc`) |
 | bun     | `bunfig.toml` key                                   | `~/.bunfig.toml` (or `$XDG_CONFIG_HOME/`)      |
 | deno    | Shell aliases                                       | `/etc/profile.d/cooldowns.sh` (or `~/.bashrc`) |
