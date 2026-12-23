@@ -1257,6 +1257,12 @@ package index entirely, so package managers resolve to an older version instead 
 written in Rego, scoped with `included_repositories` and `excluded_repositories`, and cover Cargo, Conda, Docker, Go,
 Maven, npm, NuGet, and Python.
 
+[Depot Packages](https://depot.dev/docs/packages/repositories#control-which-dependencies-are-available) has a minimum
+release age setting on its caching and virtual repositories. Upstream versions younger than that age are left out of
+most package indexes, and direct downloads of them are rejected. "Exempt" rules let specific packages or versions
+through early, and your own private uploads are never delayed. It only works for formats with reliable publish times,
+so it does not apply to APT.
+
 AWS CodeArtifact has no cooldown setting, but AWS
 [documents a CI pattern](https://docs.aws.amazon.com/codeartifact/latest/ug/package-version-age-gating.html) for
 gating on version age. CodeArtifact preserves the upstream publish timestamp when it caches a package (the npm
@@ -1551,6 +1557,7 @@ with zero ongoing effort after initial setup. Pick a number, configure it, and s
 <details markdown>
 <summary>Show all entries</summary>
 
+- **2026-12-23**: Added Depot Packages to the registry-level proxy cooldown options.
 - **2026-12-08**: Added Versions Maven Plugin (Maven) cooldown documentation.
 - **2026-11-16**: Added NuGet (.NET) cooldown documentation.
 - **2026-11-12**: Documented Cargo's native `global-min-publish-age` setting (Rust 1.100).
